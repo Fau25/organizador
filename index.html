@@ -1726,7 +1726,7 @@ function renderBrief(force){
 }
 
 /* ---------------- estado de la portada ---------------- */
-let mode="tareas", selDay=iso(today);
+let mode="tareas", selDay="";   // "" = sin día (por defecto las tareas no llevan fecha)
 
 function renderPills(){
   const t=iso(today);
@@ -1739,14 +1739,14 @@ let lastX="";
 function renderXhead(){
   let L,R;
   if(mode==="listas"||mode==="pelis"){L=`${mode==="pelis"?"Pelis":"Listas"}<i></i>`;R="";}
-  else{const d=parse(mode==="eventos"?evSel:selDay);L=`${N(pad(d.getDate()))}<i></i>`;R=`<b>${DIAS[d.getDay()]}</b>`}
+  else{const d=parse(mode==="eventos"?evSel:(selDay||iso(today)));L=`${N(pad(d.getDate()))}<i></i>`;R=`<b>${DIAS[d.getDay()]}</b>`}
   const key=mode+(mode==="eventos"?evSel:selDay);
   $("#xnum").classList.toggle("title",mode==="listas"||mode==="pelis");
   if(key!==lastX){lastX=key;$("#xnum").innerHTML=L;rollNums($("#xnum"))}
   $("#xday").innerHTML=R;
   $("#qday").hidden=mode==="pelis";
-  if(mode==="listas")setLiCat(liCat);else $("#qdayTxt").textContent=mode==="eventos"?dayChip(evSel<iso(today)?iso(today):evSel):dayChip(selDay);
-  $("#qtext").placeholder=mode==="eventos"?"Nuevo evento…":mode==="pelis"?"Añadir peli o serie…":mode==="listas"?"Añadir a la lista…":selDay===iso(today)?"Añadir una tarea…":`Añadir para ${dayChip(selDay).toLowerCase()}…`;
+  if(mode==="listas")setLiCat(liCat);else $("#qdayTxt").textContent=mode==="eventos"?dayChip(evSel<iso(today)?iso(today):evSel):(selDay?dayChip(selDay):"Sin día");
+  $("#qtext").placeholder=mode==="eventos"?"Nuevo evento…":mode==="pelis"?"Añadir peli o serie…":mode==="listas"?"Añadir a la lista…":!selDay?"Añadir una tarea…":`Añadir para ${dayChip(selDay).toLowerCase()}…`;
 }
 const row=(kind,id,title,meta="",metaCls="")=>`<div class="row" data-ed="${kind}:${id}" style="--bar:${metaCls==="late"?"#ff3b30":barOf(id)}"><button class="ck" data-done="${kind}:${id}" aria-label="Completar"></button><div class="t">${esc(title)}</div>${meta?`<div class="m ${metaCls}">${meta}</div>`:""}</div>`;
 const irow=(icon,title,meta="")=>`<div class="row"><span class="ico">${icon}</span><div class="t">${esc(title)}</div>${meta?`<div class="m">${meta}</div>`:""}</div>`;
@@ -1764,6 +1764,7 @@ function renderList(){
     h+=db.bdays.filter(b=>nextBday(b.d).days===0).map(b=>{const n=nextBday(b.d);return irow(IC.cakeRow,`Cumple de ${b.t}`,n.age?n.age+" años":"")}).join("");
     h+=db.events.filter(e=>e.d===t).sort((a,b)=>(a.h||"99").localeCompare(b.h||"99")).map(e=>irow(IC.evRow,e.t,e.h||"")).join("");
     h+=db.tasks.filter(x=>x.d===t).map(x=>row("t",x.id,x.t)).join("");
+    h+=db.tasks.filter(x=>!x.d).map(x=>row("t",x.id,x.t)).join("");   // sin día
     h+=db.tasks.filter(x=>x.d>t).sort((a,b)=>a.d.localeCompare(b.d)).map(x=>row("t",x.id,x.t,dayChip(x.d),x.d===selDay?"sel":"")).join("");
     if(!h)h=`<p class="empty">Nada pendiente 🙌</p>`;
   }
@@ -1806,7 +1807,7 @@ function setMode(m,dir){
 }
 function setDay(k){
   if(mode==="eventos"){evSel=k;evMode="day";buildWeeks();scrollToWeek(evSel,true);renderXhead();renderEventsBody(true);return}
-  selDay=k<iso(today)?iso(today):k;
+  selDay=!k?"":k<iso(today)?iso(today):k;
   renderXhead();renderList();
 }
 
@@ -1944,6 +1945,7 @@ document.addEventListener("click",e=>{if(suppress){e.stopPropagation();e.prevent
 function openDayPop(){
   const pop=$("#daypop");let h="";pop.classList.toggle("cats",mode==="listas");
   if(mode==="listas"){pop.innerHTML=LCAT.map(([k,em,n])=>`<button type="button" data-lcat="${k}" class="${k===liCat?"on":""}"><b>${em}</b><small>${n==="Tecnología"?"Tecno":n}</small></button>`).join("");pop.hidden=false;$("#qday").classList.add("openp");return}
+  if(mode!=="eventos")h+=`<button type="button" data-pick="" class="${selDay?"":"on"}"><small>Sin día</small><b>—</b></button>`;
   for(let n=0;n<7;n++){const d=new Date(today);d.setDate(d.getDate()+n);const k=iso(d);
     h+=`<button type="button" data-pick="${k}" class="${k===(mode==="eventos"?evSel:selDay)?"on":""}"><small>${n===0?"Hoy":n===1?"Mañana":DIAS[d.getDay()].slice(0,3)}</small><b>${d.getDate()}</b></button>`}
   // «Otra»: una etiqueta (no un botón) con el selector de fecha encima; dentro de un botón, iOS lo abre y lo cierra al momento
@@ -1979,8 +1981,8 @@ function quickAdd(){
   if(mode==="listas"){const {cat,items}=parseListPhrase(v);if(cat)setLiCat(cat);const c=cat||liCat;items.forEach(t=>db.lists.push({id:uid(),t,lc:c,u:nowU()}));render();
     if(cat||items.length>1)toast(`${items.length===1?"Añadido":"Añadidos "+items.length} a ${LCAT.find(x=>x[0]===c)[2]}`);return}
   if(mode==="listas"||mode==="pelis"){db.lists.push(mode==="pelis"?{id:uid(),t:v,q:v,p:1,u:nowU()}:{id:uid(),t:v,lc:liCat,u:nowU()});if(mode==="pelis"&&pvTab==="seen")pvTab="todo";render();return}
-  db.tasks.push({id:uid(),t:v,d:selDay,u:nowU()});render();
-  if(selDay!==iso(today))toast("Añadida a "+dayChip(selDay).toLowerCase()+" ✓");
+  const nt={id:uid(),t:v,u:nowU()};if(selDay)nt.d=selDay;db.tasks.push(nt);render();
+  if(selDay&&selDay!==iso(today))toast("Añadida a "+dayChip(selDay).toLowerCase()+" ✓");
 }
 $("#addbar").addEventListener("submit",e=>{e.preventDefault();quickAdd()});
 $("#qadd").addEventListener("click",e=>{e.preventDefault();quickAdd()});
@@ -2730,7 +2732,7 @@ let edRef=null;
 function openEdit(ref){
   const [k,id]=ref.split(":"),x=db[LISTNAME[k]].find(y=>y.id===id);if(!x)return;edRef={k,x};
   $("#edHead").textContent=k==="t"?"Editar tarea":"Editar";$("#edText").value=x.t;
-  $("#edDateBox").hidden=k!=="t";if(k==="t")$("#edDate").value=x.d;
+  $("#edDateBox").hidden=k!=="t";if(k==="t")$("#edDate").value=x.d||"";
   const ec=$("#edCat");ec.hidden=k!=="l";if(k==="l"){edLc=lcatOf(x);ec.innerHTML=LCAT.map(([c,em,n])=>`<button type="button" data-elc="${c}" class="${c===edLc?"on":""}"><span>${em}</span>${n==="Tecnología"?"Tecno":n}</button>`).join("")}
   $("#edWrap").classList.add("show");
 }
@@ -2740,7 +2742,7 @@ const closeEdit=()=>{$("#edWrap").classList.remove("show");$("#edText").blur();e
 function saveEdit(){
   if(!edRef)return;const k=edRef.k,x=db[LISTNAME[k]].find(y=>y.id===edRef.x.id)||edRef.x,v=$("#edText").value.trim();
   if(!v){$("#edText").focus();return}
-  x.t=v;if(k==="t"&&$("#edDate").value)x.d=$("#edDate").value;if(k==="l")x.lc=edLc;x.u=nowU();
+  x.t=v;if(k==="t"){const dv=$("#edDate").value;if(dv)x.d=dv;else delete x.d}if(k==="l")x.lc=edLc;x.u=nowU();
   closeEdit();render();toast("Guardado ✓");
 }
 $("#list").addEventListener("click",e=>{
@@ -2901,7 +2903,7 @@ document.fonts&&document.fonts.ready.then(()=>{if(!drag)layout()});
 function checkDay(){
   const n=new Date();n.setHours(0,0,0,0);
   if(n.getTime()!==today.getTime()){const was=iso(today);today=n;
-    if(selDay<iso(today))selDay=iso(today);if(evSel===was)evSel=iso(today);
+    if(selDay&&selDay<iso(today))selDay=iso(today);if(evSel===was)evSel=iso(today);
     try{buildWeeks();scrollToWeek(evSel,false)}catch(e){}render();return}
   renderBrief();renderPills();
 }
