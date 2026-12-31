@@ -1357,6 +1357,7 @@ html,body{background:#F4F1EC!important}
 .pvp{background:rgba(24,22,28,.08)!important;box-shadow:none!important}
 #pvFeat{border-radius:22px!important;box-shadow:none!important}
 .pvhero.vacio{background:var(--ink)!important}
+.gfent{display:block;margin:14px auto 0;min-height:44px;padding:0 18px;border:0;border-radius:999px;background:rgba(24,22,28,.06);color:var(--ink);font:inherit;font-size:14px;font-weight:500;cursor:pointer}
 </style>
 </head>
 <body>
@@ -2531,7 +2532,7 @@ $("#pvFeat").addEventListener("click",e=>{
 /* ---------------- regalos (con foto buscada automáticamente) ---------------- */
 const GFCAT={navidad:{t:"🎄 Navidad",c:"#d64545"},cumple:{t:"🎂 Cumple",c:"#d97a00"},capricho:{t:"✨ Capricho",c:"#6c5ce7"}};
 const GFORD=["capricho","navidad","cumple"];
-let gfTab="todo",gfNewCat="capricho";
+let gfTab="todo",gfNewCat="capricho",gfVerEntregados=false;
 async function giftSearch(q){
   if(linked()){try{const j=await apiPost({action:"img",q});if(j.r&&j.r.length)return j.r}catch(e){}}
   // respaldo sin servidor: la foto principal del artículo de Wikipedia que mejor encaje
@@ -2574,18 +2575,23 @@ function renderRegalos(){
   if(!GFMENU.some(m=>m[0]===gfTab))gfTab="todo";
   const cnt=k=>all.filter(x=>(k==="todo"||(x.c||"capricho")===k)&&gfEst(x)<3).length;
   $("#gfMenu").innerHTML=GFMENU.map(([k,t])=>`<button role="tab" aria-selected="${gfTab===k}" class="${gfTab===k?"on":""}" data-gfm="${k}">${t}<i>${cnt(k)}</i></button>`).join("");
-  const its=all.filter(x=>gfTab==="todo"||(x.c||"capricho")===gfTab).map((x,i)=>[x,i]).sort((a,b)=>(gfEst(a[0])-gfEst(b[0]))||(b[1]-a[1])).map(a=>a[0]);
+  /* v100 · lo ya entregado no ocupa sitio: se oculta y queda un botón al final para verlo */
+  const todas=all.filter(x=>gfTab==="todo"||(x.c||"capricho")===gfTab).map((x,i)=>[x,i]).sort((a,b)=>(gfEst(a[0])-gfEst(b[0]))||(b[1]-a[1])).map(a=>a[0]);
+  const nEnt=todas.filter(x=>gfEst(x)>=3).length;
+  const its=gfVerEntregados?todas:todas.filter(x=>gfEst(x)<3);
+  const verEnt=nEnt?`<button type="button" class="gfent" data-gfent>${gfVerEntregados?"Ocultar entregados":"Ver entregados · "+nEnt}</button>`:"";
   g.innerHTML=its.length?`<div class="gfesc">${its.map(x=>{const e=gfEst(x),n=gfSig(x);
     const quien=(x.c||"capricho")==="capricho"?"Para mí":x.pq?x.pq:"Sin asignar";
     return `<article class="gfc e${e}${gfBusy.has(x.id)||(!x.img&&gfLocalImg[x.id])?" loading":""}${SEL.gf.has(x.id)?" picked":""}" data-gid="${x.id}" aria-label="${esc(x.t)}">
       <div class="im">${gfImgHTML(x)}<span class="est">${GFST[e]}</span></div>
       <div class="tx"><b>${esc(x.t)}</b>${x.pr?`<small>${gfEur(x.pr)}</small>`:""}</div>
       <span class="quien${x.pq||(x.c||"capricho")==="capricho"?"":" vacio"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg>${esc(quien)}</span>
-    </article>`}).join("")}</div>`
-    :`<p class="gfempty">${gfTab==="todo"?"Escribe abajo lo que quieres<br>y la foto aparecerá sola":"Nada en «"+GFMENU.find(m=>m[0]===gfTab)[1]+"» todavía"}</p>`;
+    </article>`}).join("")}</div>${verEnt}`
+    :nEnt?`<p class="gfempty">Todo entregado</p>${verEnt}`:`<p class="gfempty">${gfTab==="todo"?"Escribe abajo lo que quieres<br>y la foto aparecerá sola":"Nada en «"+GFMENU.find(m=>m[0]===gfTab)[1]+"» todavía"}</p>`;
   for(const x of db.lists.filter(x=>x.g&&!x.img&&!x.nf))gfLookup(x);
   if(gfFichaId&&!$("#gfFicha").hidden)gfFichaPintar();
 }
+$("#gfGrid").addEventListener("click",e=>{if(!e.target.closest("[data-gfent]"))return;e.stopPropagation();gfVerEntregados=!gfVerEntregados;renderRegalos()});
 $("#gfMenu").addEventListener("click",e=>{const b=e.target.closest("[data-gfm]");if(!b)return;gfTab=b.dataset.gfm;if(gfTab!=="todo")gfNewCat=gfTab;renderRegalos();$("#gfGrid").parentNode.scrollTop=0});
 /* ficha del producto */
 function gfFichaOpen(id){gfFichaId=id;gfFichaPintar();pvMostrar($("#gfFicha"))}
